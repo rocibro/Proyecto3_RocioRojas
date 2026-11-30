@@ -4,12 +4,12 @@ using UnityEngine;
 [System.Serializable]
 public class FitnessSettings
 {
-    [Range(0f, 1f)] public float dificultadObjetivo = 0.5f;  // dificultad que quiere el usuario
+    [Range(0f, 1f)] public float dificultadObjetivo = 0.3f;  // dificultad que quiere el usuario
 
     public float pesoJugabilidad = 0.7f;   // cuánto importa que sea jugable
-    public float pesoDificultad = 0.2f;    // cuánto importa acercarse a la dificultad objetivo
-    public float pesoVariedad = 0.1f;      // cuánto importa que no sea plano
-
+    public float pesoDificultad = 0.15f;    // cuánto importa acercarse a la dificultad objetivo
+    public float pesoVariedad = 0.05f;      // cuánto importa que no sea plano
+    public float pesoEstilo = 0.1f;         // cuánto importa parecerse a los niveles de ejemplo
     public float desviacionMaxima = 2f;    // desviación estándar que se considera "muy variado"
 }
 
@@ -20,13 +20,14 @@ public class ResultadoFitness
     public float jugabilidad;   // 0 a 1
     public float dificultad;    // 0 a 1
     public float variedad;      // 0 a 1
+    public float estilo;        // 0 a 1
     public float fitness;       // nota final, 0 a 1
 }
 
 
 public static class EvaluadorNivel
 {
-    public static ResultadoFitness Evaluar(int[] nivel, ReglasSettings reglas, FitnessSettings f)
+    public static ResultadoFitness Evaluar(int[] nivel, ReglasSettings reglas, FitnessSettings f, MarkovNivel modelo)
     {
         ResultadoFitness r = new ResultadoFitness();
         int n = nivel.Length;
@@ -86,16 +87,25 @@ public static class EvaluadorNivel
             r.variedad = 0f;   // con una o ninguna plataforma no hay variedad
         }
 
-        // 4) fitness: mezcla de las tres medidas
+        // 4) estilo: qué tan parecido es a los niveles de ejemplo (solo si hay modelo)
+        float pesoEstilo = 0f;
+        if (modelo != null)
+        {
+            r.estilo = modelo.Fidelidad(nivel);
+            pesoEstilo = f.pesoEstilo;
+        }
+
+        // 5) fitness: mezcla de las tres medidas
         // la dificultad vale más mientras más cerca esté de la que pidió el usuario
         float cercania = 1f - Mathf.Abs(r.dificultad - f.dificultadObjetivo);
 
-        float pesos = f.pesoJugabilidad + f.pesoDificultad + f.pesoVariedad;
+        float pesos = f.pesoJugabilidad + f.pesoDificultad + f.pesoVariedad + pesoEstilo;
         if (pesos <= 0f) pesos = 1f;   // para no dividir por 0
 
         r.fitness = (f.pesoJugabilidad * r.jugabilidad
                    + f.pesoDificultad * cercania
-                   + f.pesoVariedad * r.variedad) / pesos;
+                   + f.pesoVariedad * r.variedad
+                   + pesoEstilo * r.estilo) / pesos;
 
         return r;
     }

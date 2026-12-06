@@ -76,7 +76,8 @@ public class NivelRenderer : MonoBehaviour
         // clic del mouse sobre el nivel
         if (Input.GetMouseButtonDown(0)) ClicSobreNivel();
         #if UNITY_EDITOR
-                if (Input.GetKeyDown(KeyCode.E)) CorrerExperimento();   // E = correr el experimento
+            if (Input.GetKeyDown(KeyCode.E)) CorrerExperimento();   // E = correr el experimento
+            if (Input.GetKeyDown(KeyCode.K)) CorrerExperimentoMarkov();   // K = comparar órdenes de Markov
         #endif
     }
 
@@ -496,5 +497,11 @@ public class NivelRenderer : MonoBehaviour
         if (textoEstado != null)
             textoEstado.text = "Experimento " + nombreExperimento + " terminado (" + corridas + " corridas por algoritmo).\n" +
                                "Resultados en la Console.";
+    }
+
+    public void CorrerExperimentoMarkov()
+    {
+        PrepararModelo();
+        Debug.Log(ExperimentoMarkov.Ejecutar(nivelesEjemplo, reglas, markov, 1000, markov.seed));
     }
 }

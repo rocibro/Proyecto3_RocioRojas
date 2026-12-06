@@ -79,7 +79,7 @@ Proyecto3_RocioRojas/Assets/
   Niveles/ejemplos.txt              8 niveles de ejemplo para entrenar Markov
   Scripts/Algoritmos/               MarkovNivel.cs, BusquedaNivel.cs (Hill Climbing y Simulated Annealing)
   Scripts/Nivel/                    NivelRenderer.cs, ReglasNivel.cs, EvaluadorNivel.cs,
-                                    MetricasNivel.cs, ExperimentoBusqueda.cs
+                                    MetricasNivel.cs, ExperimentoBusqueda.cs, ExperimentoMarkov.cs
   Scripts/UI/                       MenuNiveles.cs (botones y sliders)
 ```
 
@@ -88,5 +88,6 @@ Proyecto3_RocioRojas/Assets/
 - Cada vez que se muestra un nivel, sus métricas (fitness, jugabilidad, dificultad, variedad
   y estilo) se escriben en pantalla y en la Console de Unity.
 - Dentro del editor de Unity, la tecla `E` corre el experimento (30 búsquedas por algoritmo,
-  desde niveles al azar y desde niveles de Markov) y escribe los resultados en la Console.
+  desde niveles al azar y desde niveles de Markov) y escribe los resultados en la Console. La tecla `K`
+  también escribe resultados en consola con comparaciones de distintos números de orden de Markov.
 - Para exportar a la web: File → Build Settings → WebGL, con Compression Format en Disabled.

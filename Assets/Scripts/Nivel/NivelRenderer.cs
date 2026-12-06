@@ -26,6 +26,10 @@ public class NivelRenderer : MonoBehaviour
     public int cantidadMostrados = 4;    // cuántos se le muestran al usuario
     public Button[] botonesCandidatos;   // las miniaturas (cada una es un botón con una imagen)
 
+    [Header("Experimento")]
+    public int experimentoCorridas = 30;    // cuántas búsquedas por algoritmo
+    public string nombreExperimento = "A";  // se usa en el nombre de los archivos de resultados
+
     public Color colorCielo = new Color(0.55f, 0.8f, 0.95f);
     public Color colorSuelo = new Color(0.45f, 0.3f, 0.15f);
     public Color colorPasto = new Color(0.3f, 0.7f, 0.25f);
@@ -71,6 +75,9 @@ public class NivelRenderer : MonoBehaviour
 
         // clic del mouse sobre el nivel
         if (Input.GetMouseButtonDown(0)) ClicSobreNivel();
+        #if UNITY_EDITOR
+                if (Input.GetKeyDown(KeyCode.E)) CorrerExperimento();   // E = correr el experimento
+        #endif
     }
 
     // entrena el modelo de Markov si todavía no existe o si cambió el orden
@@ -107,6 +114,7 @@ public class NivelRenderer : MonoBehaviour
         columna = Mathf.Clamp(columna, 0, nivelActual.Length - 1);
         fila = Mathf.Clamp(fila, 0, alturaMaxima - 1);
 
+        InvalidarCandidatos();
         if (modoBloquear)
         {
             // modo bloquear: el clic fija o libera la columna
@@ -125,6 +133,7 @@ public class NivelRenderer : MonoBehaviour
 
     public void LimpiarBloqueos()
     {
+        InvalidarCandidatos();
         if (nivelActual == null) return;
         bloqueadas = new bool[nivelActual.Length];
         Mostrar(nivelActual);
@@ -133,6 +142,7 @@ public class NivelRenderer : MonoBehaviour
     // vuelve a evaluar el nivel actual (se usa cuando el usuario mueve un slider)
     public void Reevaluar()
     {
+        InvalidarCandidatos();
         if (nivelActual != null) Mostrar(nivelActual);
     }
 
@@ -313,6 +323,14 @@ public class NivelRenderer : MonoBehaviour
         Mostrar(BusquedaNivel.NivelAleatorio(markov.largoNivel, busqueda.alturaMaximaNivel, rngBusqueda));
     }
 
+    // borra los candidatos mostrados: ya no corresponden a lo que el usuario cambió
+    void InvalidarCandidatos()
+    {
+        candidatos.Clear();
+        if (botonesCandidatos == null) return;
+        foreach (Button b in botonesCandidatos) b.gameObject.SetActive(false);
+    }
+
     // mejora el nivel que se está mostrando con una de las dos búsquedas
     public void MejorarNivel(bool usarRecocido)
     {
@@ -325,12 +343,12 @@ public class NivelRenderer : MonoBehaviour
         if (usarRecocido)
         {
             nombre = "Simulated Annealing";
-            res = BusquedaNivel.SimulatedAnnealing(nivelActual, null, reglas, evaluacion, modelo, busqueda, rngBusqueda);
+            res = BusquedaNivel.SimulatedAnnealing(nivelActual, bloqueadas, reglas, evaluacion, modelo, busqueda, rngBusqueda);
         }
         else
         {
             nombre = "Hill Climbing";
-            res = BusquedaNivel.HillClimbing(nivelActual, null, reglas, evaluacion, modelo, busqueda, rngBusqueda);
+            res = BusquedaNivel.HillClimbing(nivelActual, bloqueadas, reglas, evaluacion, modelo, busqueda, rngBusqueda);
         }
 
         Mostrar(res.mejorNivel);
@@ -358,6 +376,14 @@ public class NivelRenderer : MonoBehaviour
     public void Mostrar(int[] nivel)
     {
         nivelActual = nivel;
+
+        // Inicializamos los bloqueos si todavía no existen
+        // o si cambió la longitud del nivel.
+        if (bloqueadas == null || bloqueadas.Length != nivel.Length)
+        {
+            bloqueadas = new bool[nivel.Length];
+        }
+
         ResultadoReglas resultado = ReglasNivel.Revisar(nivel, reglas);
         ResultadoFitness fit = EvaluadorNivel.Evaluar(nivel, reglas, evaluacion, modelo);
         Dibujar(nivel, resultado.columnasProblema);
@@ -433,5 +459,42 @@ public class NivelRenderer : MonoBehaviour
 
         tex.Apply();
         return tex;
+    }
+
+    //MEDICIÓN
+    // corre el experimento: muchas búsquedas con cada algoritmo, desde niveles aleatorios y desde niveles de Markov
+    public void CorrerExperimento()
+    {
+        PrepararModelo();
+        int corridas = experimentoCorridas;
+
+        List<ResumenExperimento> desdeAleatorio = ExperimentoBusqueda.Ejecutar(
+            corridas, false, reglas, evaluacion, modelo, markov, busqueda, busqueda.seed);
+        List<ResumenExperimento> desdeMarkov = ExperimentoBusqueda.Ejecutar(
+            corridas, true, reglas, evaluacion, modelo, markov, busqueda, busqueda.seed);
+
+        string configuracion = "Experimento " + nombreExperimento + ": dificultad objetivo " +
+            evaluacion.dificultadObjetivo.ToString("F2") + ", pesos (jugabilidad " + evaluacion.pesoJugabilidad +
+            ", dificultad " + evaluacion.pesoDificultad + ", variedad " + evaluacion.pesoVariedad +
+            ", estilo " + evaluacion.pesoEstilo + "), " + busqueda.iteraciones + " iteraciones, " +
+            "orden de Markov " + markov.orden + "\n\n";
+
+        string informe = configuracion +
+        ExperimentoBusqueda.Texto("Inicio: nivel aleatorio", desdeAleatorio) + "\n" +
+        ExperimentoBusqueda.Texto("Inicio: nivel de Markov", desdeMarkov);
+
+        // las curvas promedio, como puntos (iteración, fitness) cada 50 iteraciones
+        informe += "\nCURVA PROMEDIO, inicio aleatorio\n" +
+            "Hill Climbing: " + ExperimentoBusqueda.CurvaComoCoordenadas(desdeAleatorio[0], 50) + "\n" +
+            "Simulated Annealing: " + ExperimentoBusqueda.CurvaComoCoordenadas(desdeAleatorio[1], 50) + "\n" +
+            "\nCURVA PROMEDIO, inicio Markov\n" +
+            "Hill Climbing: " + ExperimentoBusqueda.CurvaComoCoordenadas(desdeMarkov[0], 50) + "\n" +
+            "Simulated Annealing: " + ExperimentoBusqueda.CurvaComoCoordenadas(desdeMarkov[1], 50) + "\n";
+
+        Debug.Log(informe);
+
+        if (textoEstado != null)
+            textoEstado.text = "Experimento " + nombreExperimento + " terminado (" + corridas + " corridas por algoritmo).\n" +
+                               "Resultados en la Console.";
     }
 }
